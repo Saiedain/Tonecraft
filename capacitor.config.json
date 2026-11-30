@@ -1,0 +1,6 @@
+{
+  "appId": "com.tonecraft.editor",
+  "appName": "TONECRAFT",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
