@@ -1,0 +1,281 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111318">
+<title>TONECRAFT</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#111318;--panel:#191c23;--surface:#242832;--line:#333945;--text:#f3f2ee;--muted:#9299a5;--gold:#c4a477}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
+button,input{font:inherit}
+button{cursor:pointer;color:inherit}
+header{height:60px;background:#15181e;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 14px;position:sticky;top:0;z-index:10}
+.logo{font-size:19px;font-weight:900;letter-spacing:3px}
+.logo small{display:block;font-size:8px;color:var(--muted);letter-spacing:2px;margin-top:3px}
+.btn{background:var(--surface);border:1px solid var(--line);padding:9px 12px;border-radius:8px;font-size:12px}
+.primary{background:var(--gold);color:#171717;border-color:var(--gold);font-weight:bold}
+main{max-width:1100px;margin:auto;padding:12px;display:grid;grid-template-columns:1fr 340px;gap:12px}
+.workspace{min-width:0}
+.preview{height:62vh;min-height:300px;max-height:650px;background:#08090c;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+#photo{max-width:100%;max-height:100%;object-fit:contain;display:none}
+.empty{text-align:center;color:var(--muted);padding:25px}
+.empty strong{display:block;color:white;font-size:17px;margin:12px}
+.preview-label{position:absolute;top:10px;left:10px;background:#171a20dd;padding:6px 10px;border-radius:20px;font-size:10px}
+.bottom{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}
+.tabs button{background:none;border:0;padding:14px;color:var(--muted);font-size:11px;font-weight:bold;white-space:nowrap}
+.tabs button.active{color:var(--gold);border-bottom:2px solid var(--gold)}
+.controls{padding:15px;max-height:calc(100vh - 145px);overflow-y:auto}
+.heading{font-size:11px;color:var(--muted);letter-spacing:1.5px;margin-bottom:20px;font-weight:bold}
+.control{margin-bottom:19px}
+.control-head{display:flex;justify-content:space-between;margin-bottom:9px;font-size:12px}
+.value{color:var(--gold);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--gold);height:20px}
+input[type=file]{display:none}
+.actions{display:flex;gap:7px}
+.actions button{flex:1}
+.preset-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.preset{padding:13px 8px;background:var(--surface);border:1px solid var(--line);border-radius:8px;font-size:12px}
+@media(max-width:760px){
+ main{display:flex;flex-direction:column;padding:9px}
+ .preview{height:40vh;min-height:260px;max-height:440px}
+ .controls{max-height:none}
+ header{height:56px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">TONECRAFT<small>PHOTO EDITING STUDIO</small></div>
+ <div class="actions">
+  <button class="btn" onclick="document.getElementById('file').click()">＋ Import</button>
+  <button class="btn primary" onclick="exportPhoto()">Export</button>
+ </div>
+</header>
+
+<main>
+<section class="workspace">
+ <div class="preview">
+  <div class="preview-label" id="filename">NO IMAGE</div>
+  <div class="empty" id="empty">
+   <div style="font-size:35px">◫</div>
+   <strong>Your creative workspace.</strong>
+   Import a photograph to begin editing.
+   <br><br>
+   <button class="btn primary" onclick="document.getElementById('file').click()">Open photograph</button>
+  </div>
+  <img id="photo">
+ </div>
+ <div class="bottom">
+  <span style="font-size:10px;color:var(--muted)" id="status">Ready to edit</span>
+  <div class="actions">
+   <button class="btn" onpointerdown="before()" onpointerup="after()" onpointerleave="after()" ontouchend="after()">Before</button>
+   <button class="btn" onclick="resetAll()">Reset</button>
+  </div>
+ </div>
+</section>
+
+<section class="panel">
+ <div class="tabs">
+  <button class="active" onclick="tab('light',this)">LIGHT</button>
+  <button onclick="tab('colour',this)">COLOUR</button>
+  <button onclick="tab('mix',this)">MIX</button>
+  <button onclick="tab('effects',this)">EFFECTS</button>
+  <button onclick="tab('detail',this)">DETAIL</button>
+  <button onclick="tab('presets',this)">PRESETS</button>
+ </div>
+ <div class="controls" id="controls"></div>
+</section>
+</main>
+
+<input type="file" id="file" accept="image/*">
+
+<script>
+const photo=document.getElementById('photo');
+const controls=document.getElementById('controls');
+let original=null;
+let currentTab='light';
+let settings={};
+
+const definitions={
+ light:[
+ ['exposure','Exposure',-5,5,.01],
+ ['contrast','Contrast',-100,100,1],
+ ['highlights','Highlights',-100,100,1],
+ ['shadows','Shadows',-100,100,1],
+ ['whites','Whites',-100,100,1],
+ ['blacks','Blacks',-100,100,1]
+ ],
+ colour:[
+ ['temperature','Temperature',-100,100,1],
+ ['tint','Tint',-100,100,1],
+ ['vibrance','Vibrance',-100,100,1],
+ ['saturation','Saturation',-100,100,1]
+ ],
+ mix:[
+ ['redHue','Red Hue',-100,100,1],
+ ['redSat','Red Saturation',-100,100,1],
+ ['redLum','Red Luminance',-100,100,1],
+ ['orangeHue','Orange Hue',-100,100,1],
+ ['orangeSat','Orange Saturation',-100,100,1],
+ ['orangeLum','Orange Luminance',-100,100,1],
+ ['yellowHue','Yellow Hue',-100,100,1],
+ ['yellowSat','Yellow Saturation',-100,100,1],
+ ['yellowLum','Yellow Luminance',-100,100,1],
+ ['greenHue','Green Hue',-100,100,1],
+ ['greenSat','Green Saturation',-100,100,1],
+ ['greenLum','Green Luminance',-100,100,1],
+ ['blueHue','Blue Hue',-100,100,1],
+ ['blueSat','Blue Saturation',-100,100,1],
+ ['blueLum','Blue Luminance',-100,100,1]
+ ],
+ effects:[
+ ['texture','Texture',-100,100,1],
+ ['clarity','Clarity',-100,100,1],
+ ['dehaze','Dehaze',-100,100,1],
+ ['vignette','Vignette',-100,100,1],
+ ['grain','Grain',0,100,1]
+ ],
+ detail:[
+ ['sharpness','Sharpening',0,100,1],
+ ['noise','Noise Reduction',0,100,1],
+ ['colorNoise','Color Noise Reduction',0,100,1]
+ ]
+};
+
+function init(){
+ Object.values(definitions).flat().forEach(x=>settings[x[0]]=0);
+ showControls();
+}
+
+function tab(name,button){
+ currentTab=name;
+ document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));
+ button.classList.add('active');
+ showControls();
+}
+
+function showControls(){
+ let html='';
+ if(currentTab==='presets'){
+  html='<div class="heading">CREATIVE PRESETS</div><div class="preset-grid">';
+  ['Natural','Cinematic','Moody','Vintage','Warm Film','Cool Film','Matte','Golden Hour','Midnight','Portrait','Landscape','Black & White'].forEach((p,i)=>{
+   html+=`<button class="preset" onclick="preset(${i})">${p}</button>`;
+  });
+  html+='</div>';
+ }else{
+  html=`<div class="heading">${currentTab.toUpperCase()} ADJUSTMENTS</div>`;
+  definitions[currentTab].forEach(([key,label,min,max,step])=>{
+   html+=`<div class="control">
+    <div class="control-head"><label>${label}</label><span class="value" id="val-${key}">${settings[key]}</span></div>
+    <input type="range" min="${min}" max="${max}" step="${step}" value="${settings[key]}" oninput="change('${key}',this.value)">
+   </div>`;
+  });
+ }
+ controls.innerHTML=html;
+}
+
+function change(key,value){
+ settings[key]=Number(value);
+ document.getElementById('val-'+key).textContent=value;
+ apply();
+}
+
+function loadImage(file){
+ if(!file)return;
+ if(!file.type.startsWith('image/')){alert('Choose an image file.');return}
+ const reader=new FileReader();
+ reader.onload=e=>{
+  original=e.target.result;
+  photo.src=original;
+  photo.style.display='block';
+  document.getElementById('empty').style.display='none';
+  document.getElementById('filename').textContent=file.name;
+  document.getElementById('status').textContent='Original image loaded';
+  resetAll();
+ };
+ reader.readAsDataURL(file);
+}
+document.getElementById('file').addEventListener('change',e=>loadImage(e.target.files[0]));
+
+function apply(){
+ if(!original)return;
+ let s=settings;
+ let exposure=Math.pow(2,s.exposure);
+ let brightness=(s.shadows*.35+s.highlights*.12+s.whites*.1+s.blacks*.1);
+ let contrast=100+s.contrast;
+ let saturation=100+s.saturation+s.vibrance*.65;
+ let temp=s.temperature*.35;
+ let tint=s.tint*.25;
+ let filters=[
+  `brightness(${100*exposure+brightness}%)`,
+  `contrast(${contrast}%)`,
+  `saturate(${saturation}%)`,
+  `sepia(${Math.max(0,temp)/5}%)`,
+  `hue-rotate(${temp-tint}deg)`
+ ];
+ if(s.vignette>0)photo.style.boxShadow=`inset 0 0 ${s.vignette}px #000`;
+ photo.style.filter=filters.join(' ');
+ photo.style.opacity=1;
+ document.getElementById('status').textContent='Live adjustments applied';
+}
+
+function before(){
+ if(original){photo.style.filter='none';}
+}
+function after(){apply()}
+
+function resetAll(){
+ Object.keys(settings).forEach(k=>settings[k]=0);
+ photo.style.filter='none';
+ photo.style.boxShadow='none';
+ showControls();
+ apply();
+ document.getElementById('status').textContent='Adjustments reset';
+}
+
+function preset(id){
+ resetAll();
+ const presets=[
+  {saturation:8,contrast:8,highlights:-12,shadows:10},
+  {contrast:18,saturation:-8,temperature:8,highlights:-25,shadows:12},
+  {contrast:25,saturation:-20,blacks:-15},
+  {temperature:18,saturation:-15,contrast:-5,grain:20},
+  {temperature:25,saturation:10,contrast:8},
+  {temperature:-20,saturation:-5,contrast:15},
+  {contrast:-12,blacks:20,saturation:-12},
+  {temperature:30,highlights:-20,vibrance:15},
+  {temperature:-25,contrast:25,saturation:-15},
+  {saturation:8,contrast:8,shadows:10},
+  {vibrance:20,contrast:12,clarity:15},
+  {saturation:-100,contrast:18}
+ ];
+ Object.assign(settings,presets[id]);
+ showControls();apply();
+}
+
+function exportPhoto(){
+ if(!original){alert('Import a photo first.');return}
+ const img=new Image();
+ img.onload=()=>{
+  const c=document.createElement('canvas');
+  c.width=img.naturalWidth;c.height=img.naturalHeight;
+  const x=c.getContext('2d');
+  x.filter=photo.style.filter||'none';
+  x.drawImage(img,0,0);
+  const a=document.createElement('a');
+  a.download='tonecraft-edited.jpg';
+  a.href=c.toDataURL('image/jpeg',.95);
+  a.click();
+  document.getElementById('status').textContent='JPEG exported';
+ };
+ img.src=original;
+}
+init();
+</script>
+</body>
+</html>
